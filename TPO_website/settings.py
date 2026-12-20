@@ -1,4 +1,3 @@
-
 """
 Django settings for TPO_website project.
 """
@@ -10,14 +9,20 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+# ------------------------------------------------------------------
 # SECURITY SETTINGS
+# ------------------------------------------------------------------
+# Set SECRET_KEY as an environment variable in Render.
+# The fallback is for local development only.
 SECRET_KEY = os.environ.get(
-    'bts9@r!(gyy0lg(ut@_zh98wmgalt9s^0sif)0%q_u%v^ga4)x',
+    'kf61q%7ro4p@$9p!(sy#m87=ofuz=3r1z%ortk1@pl+vr-agpz',
     'django-insecure-local-development-only'
 )
 
+# DEBUG is False unless you explicitly set DEBUG=True
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
+# Hosts from the ALLOWED_HOSTS env var (comma separated)
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
@@ -27,8 +32,20 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# Render sets this automatically (e.g. placement-webapp-cdy9.onrender.com)
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
 
+# Needed for forms/login over HTTPS
+CSRF_TRUSTED_ORIGINS = []
+if RENDER_EXTERNAL_HOSTNAME:
+    CSRF_TRUSTED_ORIGINS.append(f'https://{RENDER_EXTERNAL_HOSTNAME}')
+
+
+# ------------------------------------------------------------------
 # Application definition
+# ------------------------------------------------------------------
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -42,7 +59,9 @@ INSTALLED_APPS = [
 ]
 
 
+# ------------------------------------------------------------------
 # Middleware
+# ------------------------------------------------------------------
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -58,7 +77,9 @@ MIDDLEWARE = [
 ROOT_URLCONF = 'TPO_website.urls'
 
 
+# ------------------------------------------------------------------
 # Templates
+# ------------------------------------------------------------------
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
@@ -79,16 +100,35 @@ TEMPLATES = [
 WSGI_APPLICATION = 'TPO_website.wsgi.application'
 
 
-# Database - SQLite
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# ------------------------------------------------------------------
+# Database
+# ------------------------------------------------------------------
+# Uses PostgreSQL when DATABASE_URL is set (Render), otherwise SQLite
+# locally. For PostgreSQL, add to requirements.txt:
+#   dj-database-url
+#   psycopg2-binary
+DATABASE_URL = os.environ.get('DATABASE_URL')
+
+if DATABASE_URL:
+    import dj_database_url
+    DATABASES = {
+        'default': dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=600,
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
+# ------------------------------------------------------------------
 # Password validation
+# ------------------------------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
@@ -105,7 +145,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 
+# ------------------------------------------------------------------
 # Internationalization
+# ------------------------------------------------------------------
 LANGUAGE_CODE = 'en-us'
 
 TIME_ZONE = 'Asia/Kolkata'
@@ -115,23 +157,42 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files
+# ------------------------------------------------------------------
+# Static files (served by WhiteNoise)
+# ------------------------------------------------------------------
 STATIC_URL = '/static/'
 
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# Django 4.2+ style. (On older Django, use:
+# STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage')
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
+
+# ------------------------------------------------------------------
 # Authentication redirects
+# ------------------------------------------------------------------
 LOGIN_REDIRECT_URL = '/'
 
 LOGOUT_REDIRECT_URL = '/'
 
 
+# ------------------------------------------------------------------
 # Default primary key
+# ------------------------------------------------------------------
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 
+# ------------------------------------------------------------------
 # Render / Production security
+# ------------------------------------------------------------------
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SESSION_COOKIE_SECURE = True
